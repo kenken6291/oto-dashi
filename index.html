@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="動画を音声に変換し、Geminiで文字起こし・要約・ナレーション生成、TTS音声化、Google Earth Studio連携、家族・友人への限定公開とLINE共有ができるWebアプリ">
+  <title>おとだし工房 ｜ 動画から音声・ナレーション</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-icon">🎙️</span>
+      <div>
+        <h1 id="app-name">おとだし工房</h1>
+        <p class="brand-sub" id="app-subtitle">動画から音声・ナレーション・Earth Studio まで</p>
+      </div>
+      <span class="version-badge" id="version-header">v1.1.0</span>
+    </div>
+    <nav class="header-actions">
+      <button type="button" class="btn-ghost" id="btn-guide">📖 使い方</button>
+      <button type="button" class="btn-ghost" id="btn-settings">⚙ 設定</button>
+      <span class="user-chip hidden" id="user-chip"></span>
+      <button type="button" class="btn-ghost hidden" id="btn-logout">ログアウト</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ================= 認証 ================= -->
+    <section id="view-auth" class="view">
+      <div class="card auth-card">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-auth-tab="login">ログイン</button>
+          <button type="button" class="tab" data-auth-tab="register">新規会員登録</button>
+          <button type="button" class="tab" data-auth-tab="forgot">パスワード再発行</button>
+        </div>
+
+        <form id="form-login" class="auth-panel" autocomplete="on">
+          <label>メールアドレス
+            <input type="email" id="login-email" autocomplete="email" required>
+          </label>
+          <label>パスワード（仮パスワード可）
+            <span class="pw-wrap">
+              <input type="password" id="login-password" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
+            </span>
+          </label>
+          <button type="submit" class="btn-primary btn-block">ログイン</button>
+          <p class="small center"><a href="#" data-goto-auth="forgot">パスワードを忘れた方</a></p>
+        </form>
+
+        <form id="form-register" class="auth-panel hidden">
+          <label>メールアドレス
+            <input type="email" id="reg-email" autocomplete="email" required>
+          </label>
+          <label>ニックネーム（共有相手に表示されます）
+            <input type="text" id="reg-nickname" maxlength="30" required>
+          </label>
+          <div class="terms-box" id="terms-text">
+            <h3>注意事項・免責事項</h3>
+            <ol>
+              <li>本サービスは個人が無償で提供するもので、動作・継続・データの保全を保証しません。重要なファイルは必ずご自身でも保存してください。</li>
+              <li>AI（Gemini）による文字起こし・要約・ナレーション・地点推定・音声合成の結果には誤りが含まれる場合があります。内容はご自身で確認のうえご利用ください。</li>
+              <li>アップロード・生成したコンテンツの利用は利用者ご自身の責任で行ってください。本サービスの利用により生じたいかなる損害についても運営者は責任を負いません。</li>
+              <li>他人が権利を持つ動画・音声・映像（著作権・肖像権・プライバシー等）を無断で利用しないでください。</li>
+              <li>利用者間、または利用者と第三者との間で生じたトラブル（著作権・肖像権等を含む）は、当事者間で解決するものとし、運営者は関与しません。</li>
+              <li>違法・公序良俗に反する利用が判明した場合、予告なくアカウントを停止することがあります。</li>
+            </ol>
+          </div>
+          <div class="agree-group">
+            <label class="check"><input type="checkbox" id="agree-all"> <strong>以下すべてに同意する</strong></label>
+            <label class="check"><input type="checkbox" class="agree-item" id="agree-disclaimer"> 注意書き・免責事項に同意します</label>
+            <label class="check"><input type="checkbox" class="agree-item" id="agree-self"> 本サービスの利用および生成コンテンツについて自己責任の原則に同意します</label>
+            <label class="check"><input type="checkbox" class="agree-item" id="agree-disputes"> 著作権・肖像権等を含め、利用者間または第三者とのトラブルは当事者間で解決することに同意します</label>
+          </div>
+          <button type="submit" class="btn-primary btn-block" id="btn-register" disabled>登録して仮パスワードを受け取る</button>
+          <p class="small muted">入力したメールアドレス宛に仮パスワードが届きます。初回ログイン時に本パスワードを設定してください。</p>
+        </form>
+
+        <form id="form-forgot" class="auth-panel hidden">
+          <p class="small">登録済みのメールアドレスを入力してください。新しい仮パスワードをお送りします（次回ログイン時に再設定が必要です）。</p>
+          <label>メールアドレス
+            <input type="email" id="forgot-email" autocomplete="email" required>
+          </label>
+          <button type="submit" class="btn-primary btn-block">仮パスワードを再発行</button>
+          <p class="small center"><a href="#" data-goto-auth="login">ログインへ戻る</a></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= 強制パスワード変更 ================= -->
+    <section id="view-change" class="view hidden">
+      <div class="card auth-card">
+        <h2>🔐 本パスワードの設定</h2>
+        <p class="small">仮パスワードでログインしています。本パスワードを設定するまで、他の機能はご利用いただけません。</p>
+        <form id="form-change">
+          <label>現在の（仮）パスワード
+            <span class="pw-wrap">
+              <input type="password" id="chg-current" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
+            </span>
+          </label>
+          <label>新しいパスワード（8文字以上・英字と数字を含む）
+            <span class="pw-wrap">
+              <input type="password" id="chg-new" autocomplete="new-password" minlength="8" required>
+              <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
+            </span>
+          </label>
+          <label>新しいパスワード（確認）
+            <span class="pw-wrap">
+              <input type="password" id="chg-confirm" autocomplete="new-password" minlength="8" required>
+              <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
+            </span>
+          </label>
+          <button type="submit" class="btn-primary btn-block">パスワードを設定する</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= メインアプリ ================= -->
+    <section id="view-app" class="view hidden">
+      <div class="tabs main-tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="convert">① 音声変換</button>
+        <button type="button" class="tab" data-tab="ai">② AI・ナレーション</button>
+        <button type="button" class="tab" data-tab="earth">③ Earth Studio</button>
+        <button type="button" class="tab" data-tab="files">📁 マイファイル</button>
+        <button type="button" class="tab" data-tab="shared">🤝 共有されたファイル</button>
+      </div>
+
+      <!-- ① 変換 -->
+      <div class="tab-panel" id="panel-convert">
+        <div class="card">
+          <h2>動画 → 音声ファイルに変換</h2>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="media-input" accept="video/*,audio/*,.mp4,.mov,.webm,.m4v,.mkv,.m4a,.mp3,.wav,.aac,.ogg">
+            <span class="dz-icon">🎬</span>
+            <span>ここに動画（MP4 / MOV / WebM など）をドラッグ、またはタップして選択</span>
+            <span class="small muted">音声ファイル（MP3 / WAV / M4A）もそのまま解析に使えます。変換はすべてブラウザ内で行われます。</span>
+          </label>
+          <div id="source-info" class="source-info hidden">
+            <video id="source-video" controls playsinline class="hidden"></video>
+            <div id="source-meta" class="small"></div>
+          </div>
+
+          <div class="grid-4">
+            <label>出力形式
+              <select id="out-format">
+                <option value="mp3" selected>MP3（おすすめ・軽い）</option>
+                <option value="wav">WAV（無圧縮・高音質）</option>
+              </select>
+            </label>
+            <label>MP3 ビットレート
+              <select id="out-bitrate">
+                <option value="64">64kbps（声・解析向け）</option>
+                <option value="128" selected>128kbps（標準）</option>
+                <option value="192">192kbps（高音質）</option>
+              </select>
+            </label>
+            <label>サンプリング周波数
+              <select id="out-rate">
+                <option value="16000">16kHz（解析専用）</option>
+                <option value="22050">22.05kHz</option>
+                <option value="44100" selected>44.1kHz（CD品質）</option>
+                <option value="48000">48kHz</option>
+              </select>
+            </label>
+            <label class="check mt-auto"><input type="checkbox" id="out-mono" checked> モノラルにする（ファイルが半分に）</label>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="btn-convert" disabled>🎧 変換開始</button>
+          </div>
+          <div class="progress hidden" id="convert-progress"><div class="progress-bar" id="convert-bar"></div><span id="convert-label">0%</span></div>
+
+          <div id="convert-result" class="result-box hidden">
+            <h3>✅ 変換完了</h3>
+            <audio id="result-audio" controls></audio>
+            <div id="result-meta" class="small muted"></div>
+            <div class="btn-row">
+              <button type="button" class="btn-secondary" id="btn-download-audio">⬇ ダウンロード</button>
+              <button type="button" class="btn-secondary" id="btn-save-audio">☁ Googleドライブに保存</button>
+              <button type="button" class="btn-primary" id="btn-go-ai">次へ：AI解析 ▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② AI -->
+      <div class="tab-panel hidden" id="panel-ai">
+        <div class="card">
+          <h2>Gemini で文字起こし・要約・ナレーション生成</h2>
+          <div class="source-pill" id="ai-source">解析する音声：未選択（①で変換するか、マイファイルの「AI解析」から選んでください）</div>
+
+          <label>メモ・ナレーションへの指示（音声入力できます）
+            <span class="voice-wrap">
+              <textarea id="ai-memo" rows="3" placeholder="例：家族旅行の思い出として、子どもにもわかる言葉で。最後は「また行こうね」で締めて。"></textarea>
+              <button type="button" class="btn-mic" data-voice-target="ai-memo" title="音声入力">🎤</button>
+            </span>
+          </label>
+          <div class="grid-3">
+            <label>ナレーションの口調
+              <select id="ai-style">
+                <option value="documentary">ドキュメンタリー調</option>
+                <option value="travel">旅番組調</option>
+                <option value="gentle">やさしい語りかけ</option>
+                <option value="news">ニュース調</option>
+                <option value="family">家族の思い出語り</option>
+              </select>
+            </label>
+            <label>ナレーションの長さ
+              <select id="ai-length">
+                <option value="30">約30秒</option>
+                <option value="60" selected>約1分</option>
+                <option value="180">約3分</option>
+                <option value="auto">元の音声に合わせる</option>
+              </select>
+            </label>
+            <div class="mt-auto">
+              <button type="button" class="btn-primary btn-block" id="btn-analyze">✨ Geminiで解析する</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card hidden" id="ai-results">
+          <h3>📝 文字起こし</h3>
+          <textarea id="ai-transcript" rows="6"></textarea>
+          <h3>📌 要約</h3>
+          <textarea id="ai-summary" rows="4"></textarea>
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btn-save-text">☁ 文字起こし・要約をテキスト保存</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🎙 ナレーション原稿（読み上げるセリフ本文のみ）</h3>
+          <span class="voice-wrap">
+            <textarea id="ai-narration" rows="8" placeholder="解析するとここにナレーション本文が入ります。直接入力・音声入力・編集もできます。"></textarea>
+            <button type="button" class="btn-mic" data-voice-target="ai-narration" title="音声入力">🎤</button>
+          </span>
+          <div class="small muted" id="narration-count">0文字（読み上げ目安 約0秒）</div>
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btn-regen">🔁 ナレーションだけ作り直す</button>
+          </div>
+
+          <h3>🔊 Gemini TTS で音声合成</h3>
+          <div class="grid-3">
+            <label>声の種類
+              <select id="tts-voice">
+                <option value="Kore">Kore（落ち着いた声）</option>
+                <option value="Aoede">Aoede（明るく軽やか）</option>
+                <option value="Leda">Leda（若々しい）</option>
+                <option value="Zephyr">Zephyr（明るい）</option>
+                <option value="Puck">Puck（元気）</option>
+                <option value="Charon">Charon（情報を伝える声）</option>
+                <option value="Fenrir">Fenrir（力強い）</option>
+                <option value="Orus">Orus（しっかり）</option>
+              </select>
+            </label>
+            <label>保存ファイル名
+              <input type="text" id="tts-name" placeholder="narration">
+            </label>
+            <div class="mt-auto">
+              <button type="button" class="btn-primary btn-block" id="btn-tts">🔊 音声合成してドライブに保存</button>
+            </div>
+          </div>
+          <div id="tts-result" class="result-box hidden">
+            <audio id="tts-audio" controls></audio>
+            <div class="btn-row">
+              <button type="button" class="btn-secondary" id="btn-tts-download">⬇ WAVをダウンロード</button>
+              <button type="button" class="btn-secondary" id="btn-tts-share">🤝 共有設定を開く</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ Earth Studio -->
+      <div class="tab-panel hidden" id="panel-earth">
+        <div class="card">
+          <h2>Google Earth Studio 用プロジェクト（.esp）を作成</h2>
+          <p class="small muted">地点を順番に巡るカメラワークを作ります。AI解析で見つかった地点を読み込むか、手で追加してください。各地点の手前上空から地点を見下ろす位置にカメラを置きます。</p>
+          <div class="grid-4">
+            <label>プロジェクト名 <input type="text" id="es-name" value="oto-dashi-flight"></label>
+            <label>全体の長さ（秒） <input type="number" id="es-duration" value="60" min="5" max="1800"></label>
+            <label>フレームレート
+              <select id="es-fps"><option value="24">24fps</option><option value="30" selected>30fps</option><option value="60">60fps</option></select>
+            </label>
+            <label>解像度
+              <select id="es-res"><option value="1920x1080" selected>1920×1080</option><option value="3840x2160">3840×2160</option><option value="1080x1920">1080×1920（縦）</option></select>
+            </label>
+            <label>カメラ高度（m） <input type="number" id="es-alt" value="1500" min="50" max="100000"></label>
+            <label>カメラ傾き（度・0=真下） <input type="number" id="es-tilt" value="55" min="0" max="80"></label>
+            <label class="check mt-auto"><input type="checkbox" id="es-use-time" checked> 地点の秒数（time_sec）をタイミングに使う</label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btn-es-load">⬇ AI解析の地点を読み込む</button>
+            <button type="button" class="btn-secondary" id="btn-es-add">＋ 地点を追加</button>
+            <button type="button" class="btn-secondary" id="btn-es-geocode">📍 地名から座標をAI取得</button>
+          </div>
+          <div class="table-wrap">
+            <table class="places-table">
+              <thead><tr><th>#</th><th>地名</th><th>緯度</th><th>経度</th><th>秒</th><th></th></tr></thead>
+              <tbody id="es-tbody"></tbody>
+            </table>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="btn-es-download">⬇ .esp をダウンロード</button>
+            <button type="button" class="btn-secondary" id="btn-es-json">⬇ 連携用JSON（度数表記）</button>
+            <button type="button" class="btn-secondary" id="btn-es-save">☁ .esp をドライブに保存</button>
+          </div>
+          <details class="note">
+            <summary>Earth Studio での読み込み方</summary>
+            <ol class="small">
+              <li><a href="https://earth.google.com/studio/" target="_blank" rel="noopener">Google Earth Studio</a> を開き、「Start a Project」を選びます。</li>
+              <li>「Import from File」（または File &gt; Import）で、ダウンロードした <code>.esp</code> を選択します。</li>
+              <li>タイムラインに地点ごとのキーフレームが入ります。必要に応じて Camera Target を設定し、ナレーション音声（TTS）をBGMとして合わせて書き出してください。</li>
+              <li>Earth Studio の .esp 形式は公式に仕様公開されていないため、読み込めない場合は「連携用JSON」の度数データを参考に手動でキーフレームを置いてください。</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+
+      <!-- マイファイル -->
+      <div class="tab-panel hidden" id="panel-files">
+        <div class="card">
+          <div class="row-between">
+            <h2>📁 作成したファイル</h2>
+            <button type="button" class="btn-secondary" id="btn-refresh-files">🔄 更新</button>
+          </div>
+          <p class="small muted">作成したファイルは最初は<strong>非公開（自分だけ）</strong>です。スイッチをONにすると「メンバー」に追加した家族・友人だけが再生・ダウンロードできます。</p>
+          <div id="files-list" class="file-list"></div>
+        </div>
+      </div>
+
+      <!-- 共有された -->
+      <div class="tab-panel hidden" id="panel-shared">
+        <div class="card">
+          <div class="row-between">
+            <h2>🤝 自分宛に共有されたファイル</h2>
+            <button type="button" class="btn-secondary" id="btn-refresh-shared">🔄 更新</button>
+          </div>
+          <div id="shared-list" class="file-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="footer-name">おとだし工房</span> <span id="version-footer">v1.1.0</span>
+    ｜ <a href="#" id="link-terms">注意事項・免責事項</a>
+  </footer>
+
+  <!-- ================= モーダル: 使い方 ================= -->
+  <div class="modal hidden" id="modal-guide" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head"><h2>📖 使い方ガイド</h2><button type="button" class="modal-close" data-close>×</button></div>
+      <div class="accordion">
+        <details open>
+          <summary>STEP 0　会員登録とログイン</summary>
+          <p>「新規会員登録」でメールアドレスとニックネームを入力し、3つの同意項目にチェックして登録します。届いた仮パスワードでログインすると本パスワードの設定画面になるので、英字と数字を含む8文字以上で設定してください。パスワードを忘れたら「パスワード再発行」から何度でも仮パスワードを受け取れます。</p>
+        </details>
+        <details>
+          <summary>STEP 1　動画をアップロードして音声に変換</summary>
+          <p>「① 音声変換」で動画を選び「変換開始」を押します。変換はお使いの端末（ブラウザ）の中で行うので、動画そのものはサーバーに送られません。AI解析だけが目的なら「MP3・64kbps・16kHz・モノラル」がおすすめです。終わったら「ダウンロード」または「Googleドライブに保存」できます。</p>
+        </details>
+        <details>
+          <summary>STEP 2　Gemini で文字起こし・要約・ナレーション作成</summary>
+          <p>「次へ：AI解析」か「② AI・ナレーション」タブで「Geminiで解析する」を押します。メモ欄に「子ども向けに」「最後はこう締めて」などの指示を書く（🎤で音声入力も可）と反映されます。音声入力は話の途中で間が空いても止まらず、もう一度🎤を押すまで聞き続けます。ナレーション原稿は自由に編集できます。</p>
+        </details>
+        <details>
+          <summary>STEP 3　ナレーションを音声にする（TTS）</summary>
+          <p>声の種類を選んで「音声合成してドライブに保存」を押すと、ナレーション本文だけが読み上げられたWAVファイルができ、自動でマイファイルに保存されます。</p>
+        </details>
+        <details>
+          <summary>STEP 4　Google Earth Studio 用データを作る</summary>
+          <p>「③ Earth Studio」で「AI解析の地点を読み込む」か地点を手入力し、「.esp をダウンロード」します。Earth Studio で読み込むと、地点を順番に空から巡るカメラワークになります。地名だけ入力して「地名から座標をAI取得」も使えます。</p>
+        </details>
+        <details>
+          <summary>STEP 5　公開設定（家族・友人だけに限定公開）</summary>
+          <p>「📁 マイファイル」で、ファイルごとの「👥 メンバー」から共有したい会員をメールアドレス・ユーザーID・ニックネームで検索して追加します。そのうえでスイッチを「限定公開」にすると、追加したメンバーだけが「🤝 共有されたファイル」から再生・ダウンロードできます。スイッチを戻せばすぐ非公開に戻ります（メンバーの登録は残ります）。</p>
+        </details>
+        <details>
+          <summary>STEP 6　LINE などでその場で知らせる</summary>
+          <p>限定公開にしたファイルの「LINEで送る」を押すと、共有リンク付きのメッセージがLINEに入ります。「リンクをコピー」や「その他で共有」（スマホの共有シート）も使えます。リンクを開いた相手はログインすると、そのファイルがすぐ開きます。メンバーに追加されていない人には表示されません。</p>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= モーダル: 設定 ================= -->
+  <div class="modal hidden" id="modal-settings" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head"><h2>⚙ 設定</h2><button type="button" class="modal-close" data-close>×</button></div>
+      <h3>接続先（GAS ウェブアプリ URL）</h3>
+      <p class="small muted">この端末のブラウザに保存されます。空欄にすると config.js の値を使います。</p>
+      <input type="url" id="set-gas-url" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btn-save-gas">保存</button>
+        <button type="button" class="btn-secondary" id="btn-test-gas">接続テスト</button>
+      </div>
+      <div class="small" id="gas-test-result"></div>
+
+      <div id="admin-settings" class="hidden">
+        <hr>
+        <h3>🛠 管理者設定（サーバーに保存）</h3>
+        <p class="small muted">Gemini APIキーはブラウザには保存せず、GASのスクリプトプロパティに保存されます。空欄のまま保存すると現在のキーを維持します。</p>
+        <div class="small" id="admin-status"></div>
+        <label>Gemini API キー
+          <span class="pw-wrap">
+            <input type="password" id="set-gemini-key" autocomplete="off" placeholder="AIza...">
+            <button type="button" class="pw-toggle" aria-label="キーを表示">👁</button>
+          </span>
+        </label>
+        <div class="grid-2">
+          <label>解析用モデル
+            <input type="text" id="set-model" list="model-list-text" placeholder="gemini-3.8-flash">
+            <datalist id="model-list-text"></datalist>
+          </label>
+          <label>TTS用モデル
+            <input type="text" id="set-tts-model" list="model-list-tts" placeholder="gemini-3.8-flash-tts">
+            <datalist id="model-list-tts"></datalist>
+          </label>
+        </div>
+        <p class="small muted">入力欄をタップすると候補が出ます。設定したモデルが使えないときは、自動で次の候補（3.8 → 3.6 → 3.5 Flash-Lite…）に切り替えて実行します。</p>
+        <div class="btn-row">
+          <button type="button" class="btn-secondary" id="btn-list-models">📋 このキーで使えるモデル一覧を取得</button>
+          <button type="button" class="btn-secondary" id="btn-test-models">🧪 モデル接続テスト</button>
+        </div>
+        <div class="small" id="model-test-result"></div>
+        <label>アプリ公開URL（メール本文に記載） <input type="url" id="set-app-url" placeholder="https://kenken6291.github.io/oto-dashi/"></label>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-save-admin">管理者設定を保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= モーダル: メンバー管理 ================= -->
+  <div class="modal hidden" id="modal-members" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head"><h2>👥 公開メンバー管理</h2><button type="button" class="modal-close" data-close>×</button></div>
+      <div class="source-pill" id="members-file-name"></div>
+      <div class="row-between">
+        <span>公開状態</span>
+        <label class="switch">
+          <input type="checkbox" id="members-visibility">
+          <span class="slider"></span>
+          <span class="switch-label" id="members-visibility-label">非公開</span>
+        </label>
+      </div>
+      <p class="small warn hidden" id="members-warn">現在「非公開」のため、メンバーに追加しても相手には表示されません。公開するにはスイッチをONにしてください。</p>
+      <h3>現在のメンバー</h3>
+      <ul class="member-list" id="members-list"></ul>
+      <h3>会員を検索して追加</h3>
+      <div class="search-row">
+        <input type="text" id="members-q" placeholder="メールアドレス・ユーザーID・ニックネーム">
+        <button type="button" class="btn-secondary" id="btn-members-search">検索</button>
+      </div>
+      <p class="small muted">メールアドレスとユーザーIDは完全一致、ニックネームは部分一致（2文字以上）で検索します。</p>
+      <ul class="member-list" id="members-results"></ul>
+      <div class="btn-row share-row" id="members-share-row"></div>
+    </div>
+  </div>
+
+  <!-- ================= モーダル: プレイヤー ================= -->
+  <div class="modal hidden" id="modal-player" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head"><h2 id="player-title">ファイル</h2><button type="button" class="modal-close" data-close>×</button></div>
+      <div class="small muted" id="player-meta"></div>
+      <div id="player-body"></div>
+      <div class="btn-row">
+        <button type="button" class="btn-secondary" id="btn-player-download">⬇ ダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= モーダル: 規約 ================= -->
+  <div class="modal hidden" id="modal-terms" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head"><h2>注意事項・免責事項</h2><button type="button" class="modal-close" data-close>×</button></div>
+      <div id="terms-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="loading hidden" id="loading"><div class="spinner"></div><p id="loading-text">処理中…</p></div>
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
