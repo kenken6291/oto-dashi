@@ -100,6 +100,16 @@ a { color: var(--primary); }
 .card h3 { font-size: 1.02rem; margin: 18px 0 8px; }
 
 .auth-card { max-width: 520px; margin: 10px auto; }
+.login-version {
+  margin: 16px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+#btn-change-cancel { margin-top: 8px; }
 
 .grid-2, .grid-3, .grid-4 { display: grid; gap: 12px; margin: 12px 0; }
 .grid-2 { grid-template-columns: repeat(2, 1fr); }

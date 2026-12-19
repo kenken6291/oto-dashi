@@ -1,4 +1,4 @@
-/* おとだし工房 — フロントエンド v1.1.0 */
+/* おとだし工房 — フロントエンド v1.2.0 */
 (() => {
   'use strict';
 
@@ -205,6 +205,8 @@
     const logged = !!state.user && name !== 'auth';
     $('btn-logout').classList.toggle('hidden', !logged);
     $('user-chip').classList.toggle('hidden', !logged);
+    $('btn-change-pw').classList.toggle('hidden', !(logged && name === 'app' && !state.user.is_temp_password));
+    if (name === 'change') setChangeMode(!(state.user && state.user.is_temp_password));
     if (logged) {
       $('user-chip').textContent = '👤 ' + state.user.nickname + '（ID: ' + state.user.user_id + '）';
     }
@@ -221,6 +223,30 @@
       history.replaceState(null, '', location.pathname);
       openPlayer(id);
     }
+  }
+
+  /* =====================================================
+   * パスワード変更画面のモード切替
+   *   voluntary=false : 仮パスワードからの本パスワード設定（必須）
+   *   voluntary=true  : ログイン中の任意のパスワード変更
+   * =================================================== */
+  function setChangeMode(voluntary) {
+    state.changeVoluntary = voluntary;
+    $('change-title').textContent = voluntary ? '🔑 パスワード変更' : '🔐 本パスワードの設定';
+    $('change-desc').textContent = voluntary
+      ? '現在のパスワードと新しいパスワードを入力してください。変更すると、この端末以外でのログインは解除されます。'
+      : '仮パスワードでログインしています。本パスワードを設定するまで、他の機能はご利用いただけません。';
+    $('chg-current-label').textContent = voluntary ? '現在のパスワード' : '現在の（仮）パスワード';
+    $('btn-change-submit').textContent = voluntary ? 'パスワードを変更する' : 'パスワードを設定する';
+    $('btn-change-cancel').classList.toggle('hidden', !voluntary);
+  }
+
+  function openChangePassword() {
+    if (!state.user || state.user.is_temp_password) return;
+    stopVoice();
+    $('form-change').reset();
+    showView('change');
+    setTimeout(() => $('chg-current').focus(), 50);
   }
 
   /* =====================================================
@@ -312,9 +338,16 @@
         newPassword: next
       }));
       if (!data) return;
+      const voluntary = state.changeVoluntary;
       updateUser(data.user);
       $('form-change').reset();
-      toast(data.message, 'success');
+      toast(voluntary ? 'パスワードを変更しました。他の端末のログインは解除されました。' : data.message, 'success');
+      enterApp();
+    });
+
+    $('btn-change-pw').addEventListener('click', openChangePassword);
+    $('btn-change-cancel').addEventListener('click', () => {
+      $('form-change').reset();
       enterApp();
     });
 
@@ -1446,12 +1479,13 @@
 
   function applyConfig() {
     const name = CFG.APP_NAME || 'おとだし工房';
-    const ver = CFG.VERSION || 'v1.1.0';
+    const ver = CFG.VERSION || 'v1.2.0';
     $('app-name').textContent = name;
     $('footer-name').textContent = name;
     if (CFG.APP_SUBTITLE) $('app-subtitle').textContent = CFG.APP_SUBTITLE;
     $('version-header').textContent = ver;
     $('version-footer').textContent = ver;
+    $('version-login').textContent = name + ' ' + ver;
     document.title = name + ' ｜ 動画から音声・ナレーション';
   }
 

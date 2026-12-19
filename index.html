@@ -18,12 +18,13 @@
         <h1 id="app-name">おとだし工房</h1>
         <p class="brand-sub" id="app-subtitle">動画から音声・ナレーション・Earth Studio まで</p>
       </div>
-      <span class="version-badge" id="version-header">v1.1.0</span>
+      <span class="version-badge" id="version-header">v1.2.0</span>
     </div>
     <nav class="header-actions">
       <button type="button" class="btn-ghost" id="btn-guide">📖 使い方</button>
       <button type="button" class="btn-ghost" id="btn-settings">⚙ 設定</button>
       <span class="user-chip hidden" id="user-chip"></span>
+      <button type="button" class="btn-ghost hidden" id="btn-change-pw">🔑 パスワード変更</button>
       <button type="button" class="btn-ghost hidden" id="btn-logout">ログアウト</button>
     </nav>
   </header>
@@ -88,16 +89,18 @@
           <button type="submit" class="btn-primary btn-block">仮パスワードを再発行</button>
           <p class="small center"><a href="#" data-goto-auth="login">ログインへ戻る</a></p>
         </form>
+
+        <p class="login-version" id="version-login">おとだし工房 v1.2.0</p>
       </div>
     </section>
 
     <!-- ================= 強制パスワード変更 ================= -->
     <section id="view-change" class="view hidden">
       <div class="card auth-card">
-        <h2>🔐 本パスワードの設定</h2>
-        <p class="small">仮パスワードでログインしています。本パスワードを設定するまで、他の機能はご利用いただけません。</p>
+        <h2 id="change-title">🔐 本パスワードの設定</h2>
+        <p class="small" id="change-desc">仮パスワードでログインしています。本パスワードを設定するまで、他の機能はご利用いただけません。</p>
         <form id="form-change">
-          <label>現在の（仮）パスワード
+          <label><span id="chg-current-label">現在の（仮）パスワード</span>
             <span class="pw-wrap">
               <input type="password" id="chg-current" autocomplete="current-password" required>
               <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
@@ -115,7 +118,8 @@
               <button type="button" class="pw-toggle" aria-label="パスワードを表示">👁</button>
             </span>
           </label>
-          <button type="submit" class="btn-primary btn-block">パスワードを設定する</button>
+          <button type="submit" class="btn-primary btn-block" id="btn-change-submit">パスワードを設定する</button>
+          <button type="button" class="btn-secondary btn-block hidden" id="btn-change-cancel">キャンセルして戻る</button>
         </form>
       </div>
     </section>
@@ -348,7 +352,7 @@
   </main>
 
   <footer class="app-footer">
-    <span id="footer-name">おとだし工房</span> <span id="version-footer">v1.1.0</span>
+    <span id="footer-name">おとだし工房</span> <span id="version-footer">v1.2.0</span>
     ｜ <a href="#" id="link-terms">注意事項・免責事項</a>
   </footer>
 
@@ -359,7 +363,7 @@
       <div class="accordion">
         <details open>
           <summary>STEP 0　会員登録とログイン</summary>
-          <p>「新規会員登録」でメールアドレスとニックネームを入力し、3つの同意項目にチェックして登録します。届いた仮パスワードでログインすると本パスワードの設定画面になるので、英字と数字を含む8文字以上で設定してください。パスワードを忘れたら「パスワード再発行」から何度でも仮パスワードを受け取れます。</p>
+          <p>「新規会員登録」でメールアドレスとニックネームを入力し、3つの同意項目にチェックして登録します。届いた仮パスワードでログインすると本パスワードの設定画面になるので、英字と数字を含む8文字以上で設定してください。パスワードを忘れたら「パスワード再発行」から何度でも仮パスワードを受け取れます。ログイン後は画面上部の「🔑 パスワード変更」からいつでもパスワードを変更できます（変更すると、他の端末のログインは解除されます）。</p>
         </details>
         <details>
           <summary>STEP 1　動画をアップロードして音声に変換</summary>

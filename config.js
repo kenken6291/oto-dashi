@@ -7,7 +7,7 @@
 window.APP_CONFIG = {
   APP_NAME: 'おとだし工房',
   APP_SUBTITLE: '動画から音声・ナレーション・Earth Studio まで',
-  VERSION: 'v1.1.0',
+  VERSION: 'v1.2.0',
 
   // GASウェブアプリのURL（https://script.google.com/macros/s/xxxx/exec）
   GAS_URL: 'https://script.google.com/macros/s/AKfycbxAieT7zUnzvdLi8e3X02htmJGvbPG7vXmPbYpCyieFpku2Ku6KOcbtlCkW7zvoQ6IM/exec',
